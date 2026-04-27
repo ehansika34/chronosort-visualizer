@@ -1,0 +1,409 @@
+I've enhanced the **Algorithm DNA & Insight** panel to now show a **comparative overview** when multiple algorithms are selected (Compare All mode). It identifies the best algorithm based on average time complexity (lower is better), space complexity, and stability, and provides a clear winner badge and explanation. In single mode, it still shows the detailed DNA of the clicked algorithm. The panel updates automatically when you add/remove algorithms or switch modes.
+
+All other features (sorting, live logs, graphs, code viewer, challenge mode, points, themes) remain intact. The code is a single, ready‑to‑run HTML file.
+
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>ChronoSort | Ultimate Visualizer</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300;14..32,400;14..32,600;14..32,700;14..32,800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; }
+    :root {
+      --neon-cyan: #00f2fe;
+      --neon-pink: #ff2e6c;
+      --neon-purple: #c084fc;
+      --neon-gold: #ffd966;
+      --neon-green: #4ade80;
+      --text-primary: #ffffff;
+      --text-secondary: #cbd5e6;
+      --border-glow: rgba(0, 242, 254, 0.5);
+      --bg-surface: rgba(15, 20, 40, 0.85);
+      --card-bg: rgba(10, 15, 35, 0.92);
+      --code-bg: #0a0f1a;
+      --modal-text: #ffffff;
+    }
+    body.light { 
+      --text-primary: #0a1a2f;
+      --text-secondary: #2c3e50;
+      --bg-surface: rgba(240, 248, 255, 0.92);
+      --card-bg: rgba(255, 255, 255, 0.95);
+      --border-glow: #00bcd4;
+      --code-bg: #f5f7fa;
+      --modal-text: #0a1a2f;
+    }
+    body.hacker { 
+      --neon-cyan: #0f0;
+      --neon-pink: #0f0;
+      --neon-purple: #0f0;
+      --neon-gold: #0f0;
+      --neon-green: #0f0;
+      --text-primary: #0f0;
+      --text-secondary: #0f0;
+      --bg-surface: #000000dd;
+      --card-bg: #111;
+      --border-glow: #0f0;
+      --code-bg: #000;
+      --modal-text: #0f0;
+    }
+    body { font-family: 'Inter', sans-serif; background: linear-gradient(125deg, #0a0f2a 0%, #1a0b2e 40%, #2a0f3a 100%); transition: 0.3s; min-height: 100vh; }
+    body.light { background: #eef2f7; }
+    body.hacker { background: #000; font-family: 'JetBrains Mono', monospace; }
+
+    /* Background Bubbles (main page) - colorful and changing */
+    #bg-bubbles { position: fixed; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; overflow: hidden; }
+    .bg-bubble { position: absolute; border-radius: 50%; animation: float 12s infinite ease-in-out; opacity: 0.6; transition: background 2s; }
+    @keyframes float { 0% { transform: translateY(0) scale(1); } 50% { transform: translateY(-40px) scale(1.08); } 100% { transform: translateY(0) scale(1); } }
+    @keyframes pop { 0% { transform: scale(1); opacity: 0.7; } 100% { transform: scale(2.5); opacity: 0; } }
+
+    /* Login Overlay */
+    .login-overlay {
+      position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+      background: rgba(5, 10, 25, 0.98); backdrop-filter: blur(12px);
+      z-index: 1000; display: flex; align-items: center; justify-content: center;
+      transition: opacity 0.5s ease;
+    }
+    #loginBubbleCanvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; }
+    .login-card {
+      position: relative; z-index: 2; background: rgba(15, 20, 40, 0.85); backdrop-filter: blur(20px);
+      border-radius: 48px; border: 1px solid var(--border-glow); padding: 40px 32px;
+      width: 420px; max-width: 90%; text-align: center; animation: slideIn 0.8s cubic-bezier(0.2, 0.9, 0.4, 1.1);
+    }
+    @keyframes slideIn { from { opacity: 0; transform: translateX(-80px) rotate(-5deg); } to { opacity: 1; transform: translateX(0) rotate(0); } }
+    .login-logo { font-size: 2.5rem; font-weight: 800; background: linear-gradient(135deg, #00f2fe, #ff2e6c, #c084fc); -webkit-background-clip: text; background-clip: text; color: transparent; margin-bottom: 8px; animation: glowPulse 2s infinite; }
+    @keyframes glowPulse { 0% { filter: drop-shadow(0 0 2px #00f2fe); } 50% { filter: drop-shadow(0 0 12px #00f2fe); } 100% { filter: drop-shadow(0 0 2px #00f2fe); } }
+    .login-sub { font-family: monospace; font-size: 0.7rem; color: var(--neon-cyan); margin-bottom: 28px; }
+    .input-group { margin-bottom: 20px; text-align: left; }
+    .input-group label { display: block; font-size: 0.7rem; font-weight: 600; color: var(--neon-cyan); margin-bottom: 6px; }
+    .input-group input { width: 100%; padding: 12px 16px; background: rgba(0,0,0,0.5); border: 1px solid var(--border-glow); border-radius: 32px; color: var(--text-primary); font-size: 0.9rem; outline: none; }
+    .login-btn { width: 100%; padding: 12px; background: linear-gradient(90deg, #00f2fe, #ff2e6c); border: none; border-radius: 40px; font-weight: 700; font-size: 1rem; color: #0a0f2a; cursor: pointer; margin-top: 12px; }
+    .error-msg { color: #ff66c0; font-size: 0.7rem; margin-top: 12px; }
+
+    /* Main App */
+    .main-app { display: none; opacity: 0; transition: opacity 0.8s ease; position: relative; z-index: 2; }
+    .main-app.visible { display: block; opacity: 1; }
+    .wrapper { max-width: 1600px; margin: 0 auto; padding: 20px; position: relative; z-index: 2; }
+
+    /* Glass panels */
+    .control-panel, .log-panel, .code-panel, .graph-panel, .dna-panel, .perf-meter, .complexity-table {
+      background: var(--bg-surface);
+      backdrop-filter: blur(10px);
+      border-radius: 32px;
+      padding: 16px;
+      margin-bottom: 16px;
+      border: 1px solid var(--border-glow);
+      color: var(--text-primary);
+    }
+    .section-title { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 2px; color: var(--neon-cyan); margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; }
+    .btn { padding: 8px 16px; border-radius: 40px; font-weight: 700; background: rgba(255,255,255,0.1); border: none; color: var(--text-primary); cursor: pointer; transition: 0.2s; }
+    .btn-primary { background: linear-gradient(90deg, var(--neon-cyan), var(--neon-pink)); color: #0a0f2a; }
+    .viz-grid { display: grid; gap: 16px; margin-bottom: 16px; }
+    .viz-grid.single { grid-template-columns: 1fr; }
+    .viz-grid.double { grid-template-columns: repeat(2,1fr); }
+    .viz-grid.triple { grid-template-columns: repeat(3,1fr); }
+    .sort-card { background: var(--card-bg); border-radius: 28px; padding: 16px; border: 2px solid transparent; cursor: pointer; transition: 0.2s; }
+    .sort-card.selected { border-color: var(--neon-cyan); box-shadow: 0 0 16px var(--neon-cyan); background: rgba(0,242,254,0.15); }
+    .bars-container { display: flex; align-items: flex-end; gap: 3px; height: 200px; }
+    .bar-unit { flex:1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; }
+    .bar { width: 100%; border-radius: 6px; transition: height 0.08s; background: linear-gradient(180deg, #3b82f6, #1e3a8a); }
+    .bar-value { font-size: 0.7rem; background: rgba(0,0,0,0.6); padding: 2px 4px; border-radius: 8px; margin-bottom: 4px; color: var(--neon-cyan); }
+    .bar.comparing { background: linear-gradient(180deg, #ffb347, #ff7e05); animation: pulse 0.5s infinite; }
+    .bar.swapping { background: linear-gradient(180deg, #ff66c0, #cc2b7a); transform: scaleX(1.02); }
+    .bar.sorted { background: linear-gradient(180deg, #4ade80, #0e793c); animation: sortedGlow 1s infinite; }
+    @keyframes pulse { 0%{filter:brightness(1)} 50%{filter:brightness(1.3)} }
+    @keyframes sortedGlow { 0%{box-shadow:0 0 4px #4ade80} 100%{box-shadow:0 0 12px #a3e635} }
+    .progress-bar { height: 3px; background: #2d3a5e; border-radius: 3px; margin: 8px 0; }
+    .progress-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--neon-cyan), var(--neon-pink)); }
+    .stats-row { display: flex; justify-content: space-between; font-size: 0.7rem; margin-top: 6px; }
+    .code-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+    .code-tab { background: rgba(255,255,255,0.1); padding: 4px 12px; border-radius: 40px; cursor: pointer; font-size: 0.7rem; color: var(--text-primary); }
+    .code-tab.active { background: var(--neon-cyan); color: #0a0f2a; }
+    .code-content { background: var(--code-bg); border-radius: 16px; padding: 12px; font-family: monospace; font-size: 0.7rem; overflow-x: auto; max-height: 200px; white-space: pre-wrap; color: var(--text-primary); }
+    .toast { position: fixed; top: 20px; right: 20px; background: #1e293b; border-left: 4px solid #4ade80; padding: 8px 16px; border-radius: 40px; z-index: 1000; transform: translateX(120%); transition: 0.3s; color: white; }
+    .step-log { max-height: 150px; overflow-y: auto; font-size: 0.7rem; font-family: monospace; margin-top: 8px; border-top: 1px solid var(--border-glow); padding-top: 8px; }
+    .step-log-entry { padding: 4px 0; border-bottom: 1px dashed rgba(255,255,255,0.1); color: var(--text-secondary); }
+    .mode-pill { transition: 0.2s; cursor: pointer; padding: 8px; text-align: center; border-radius: 40px; background: rgba(0,0,0,0.3); }
+    .mode-pill.active { background: var(--neon-cyan); color: #0a0f2a; box-shadow: 0 0 12px var(--neon-cyan); }
+    .points-badge { background: var(--neon-gold); color: #0a0f2a; padding: 4px 12px; border-radius: 40px; font-weight: bold; font-size: 0.8rem; }
+    .dna-content { line-height: 1.5; font-size: 0.8rem; }
+    .complexity-table table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+    .complexity-table th, .complexity-table td { padding: 6px 4px; text-align: left; border-bottom: 1px solid rgba(255,255,255,0.1); }
+    /* Challenge modal text fix */
+    #challengeModal, #challengeModal * { color: var(--modal-text) !important; }
+  </style>
+</head>
+<body>
+<!-- Login Overlay -->
+<div class="login-overlay" id="loginOverlay">
+  <canvas id="loginBubbleCanvas"></canvas>
+  <div class="login-card">
+    <div class="login-logo">⚡ CHRONOSORT</div>
+    <div class="login-sub">next‑gen sorting intelligence</div>
+    <div class="input-group"><label>Full Name</label><input type="text" id="loginName" placeholder="Alex Morgan"></div>
+    <div class="input-group"><label>Email</label><input type="email" id="loginEmail" placeholder="hello@chronosort.com"></div>
+    <div class="input-group"><label>Password</label><input type="password" id="loginPassword" placeholder="•••••• (min 6 chars)"></div>
+    <button class="login-btn" id="loginBtn">ENTER →</button>
+    <div id="loginError" class="error-msg"></div>
+  </div>
+</div>
+
+<!-- Main App -->
+<div class="main-app" id="mainApp">
+  <div id="bg-bubbles"></div>
+  <div class="wrapper">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 12px;">
+      <h1 style="background: linear-gradient(135deg, var(--neon-cyan), var(--neon-pink)); -webkit-background-clip: text; background-clip: text; color: transparent;">CHRONOSORT</h1>
+      <div style="display: flex; gap: 12px; align-items: center;">
+        <span id="totalPointsBadge" class="points-badge">🏆 Points: 0</span>
+        <div style="display: flex; gap: 8px;"><button class="btn" data-theme="dark">🌙 Dark</button><button class="btn" data-theme="light">☀️ Light</button><button class="btn" data-theme="hacker">💻 Hacker</button></div>
+      </div>
+    </div>
+    <div class="dashboard" style="display: grid; grid-template-columns: 300px 1fr; gap: 20px;">
+      <div class="control-panel">
+        <div class="section-title">🎮 MODE</div>
+        <div style="display: flex; gap: 10px; margin-bottom: 16px;">
+          <div class="mode-pill active" data-mode="single">SINGLE</div>
+          <div class="mode-pill" data-mode="multi">COMPARE ALL</div>
+        </div>
+        <div class="section-title">🧠 ALGORITHMS</div><div id="algoList" style="max-height:240px; overflow-y:auto; display:flex; flex-direction:column; gap:6px;"></div>
+        <div class="section-title">📊 ARRAY</div>
+        <input type="range" id="sizeSlider" min="6" max="48" value="24" style="width:100%"><span>Size: <span id="sizeVal">24</span></span>
+        <div style="display: flex; gap: 8px; margin: 12px 0;"><button class="btn" id="randomBtn">🎲 RANDOM</button><button class="btn" id="nearlyBtn">📈 NEARLY</button><button class="btn" id="reverseBtn">🔻 REVERSE</button><button class="btn" id="duplicateBtn">🔄 DUPLICATES</button></div>
+        <input type="text" id="customInput" placeholder="e.g. 45,12,89,3" style="width:100%; padding:8px; border-radius:40px; background:#1e293b; border:none; color:var(--text-primary);"><button class="btn" id="applyCustomBtn" style="margin-top:6px;">APPLY</button>
+        <div class="section-title">⚙️ SPEED</div><input type="range" id="speedSlider" min="10" max="400" value="85"><span id="speedLabel">85ms</span>
+        <div style="display: flex; gap: 8px; margin: 12px 0;"><button class="btn btn-primary" id="playBtn">▶ SORT</button><button class="btn" id="stopBtn" disabled>⏹ STOP</button></div>
+        <div style="display: flex; gap: 8px;"><button class="btn" id="stepBackBtn" disabled>◀ PREV</button><button class="btn" id="stepForwardBtn" disabled>NEXT ▶</button><button class="btn" id="resetBtn">⟳ RESET</button></div>
+        <div style="display: flex; gap: 8px; margin-top: 8px;"><button id="challengeBtn" class="btn">🎮 CHALLENGE</button></div>
+        <div style="margin-top: 12px;"><label><input type="checkbox" id="learningToggle"> 📖 Learning Mode (step explanations)</label></div>
+        <div><label><input type="checkbox" id="predictionToggle"> 🎯 Prediction Mode (guess next swap)</label></div>
+        <div class="legend" style="display: flex; gap: 12px; margin-top: 12px; font-size:0.6rem;"><div><span style="background:#3b82f6;">&nbsp;&nbsp;</span> unsorted</div><div><span style="background:#ffb347;">&nbsp;&nbsp;</span> comparing</div><div><span style="background:#ff66c0;">&nbsp;&nbsp;</span> swapping</div><div><span style="background:#4ade80;">&nbsp;&nbsp;</span> sorted</div></div>
+      </div>
+      <div>
+        <div id="vizContainer" class="viz-grid single"></div>
+        <div class="log-panel"><div class="section-title">📋 LIVE ACTIVITY LOG <button id="toggleLogBtn" style="background:none; border:none; color:var(--neon-cyan); cursor:pointer;">📋 show/hide</button></div><div id="logEntries" style="max-height:150px; overflow-y:auto; font-size:0.7rem; font-family:monospace;">No activity yet.</div><div id="stepLogContainer" style="display:none;" class="step-log"></div></div>
+        <div class="graph-panel"><div class="section-title">📊 FINAL COMPARISON GRAPH</div><canvas id="finalGraphCanvas" width="400" height="150" style="width:100%; height:150px; background:var(--code-bg); border-radius:16px;"></canvas><button id="exportGraphBtn" class="btn" style="margin-top:8px;">📸 Export PNG</button></div>
+        <div class="code-panel"><div class="section-title">📄 CODE (5 languages)</div><div class="code-tabs" id="codeTabs"></div><div id="codeContent" class="code-content">Select algorithm</div></div>
+        <div class="dna-panel"><div class="section-title">🧬 ALGORITHM DNA & INSIGHT</div><div id="dnaContent" class="dna-content">Click any algorithm card</div></div>
+        <div class="perf-meter" id="perfMeter"><span>⏱️ Time: 0 ms</span><span>⚡ Comp/sec: 0</span><span>🔄 Swap/sec: 0</span><span>📊 Efficiency: --</span><span>💾 Memory: --</span></div>
+        
+        <!-- Complexity Table -->
+        <div class="complexity-table">
+          <div class="section-title">📈 COMPLEXITY + STABILITY</div>
+          <table id="complexityTable">
+            <thead><tr><th>Algorithm</th><th>Best</th><th>Average</th><th>Worst</th><th>Space</th><th>Stable?</th></tr></thead>
+            <tbody id="complexityBody"></tbody>
+          </table>
+        </div>
+        
+        <div id="challengeModal" style="display:none; background:var(--card-bg); border-radius:24px; padding:16px; margin-top:12px;"><div id="challengeQuestion"></div><div id="challengeOptions"></div><div id="challengeScoreDisplay">Score this session: 0</div><button id="closeChallenge" class="btn">Close</button></div>
+      </div>
+    </div>
+  </div>
+</div>
+<div id="toastMsg" class="toast">✨ ready</div>
+
+<script>
+  // ======================== ALGORITHM DEFINITIONS ========================
+  const ALGO_META = {
+    bubble: { name:"Bubble Sort", color:"#38bdf8", best:"Ω(n)", avg:"Θ(n²)", worst:"O(n²)", space:"O(1)", stable:"✅", inplace:"✅", strategy:"Adjacent Comparisons", use:"Small data / teaching", deep:"Bubble Sort repeatedly steps through the list, compares adjacent elements and swaps them if they are wrong. It's simple but very slow for large data." },
+    selection: { name:"Selection Sort", color:"#f472b6", best:"Ω(n²)", avg:"Θ(n²)", worst:"O(n²)", space:"O(1)", stable:"❌", inplace:"✅", strategy:"Select minimum", use:"Small data", deep:"Selection Sort divides the array into sorted and unsorted parts. It repeatedly selects the smallest from unsorted. Not stable but in-place." },
+    insertion: { name:"Insertion Sort", color:"#a78bfa", best:"Ω(n)", avg:"Θ(n²)", worst:"O(n²)", space:"O(1)", stable:"✅", inplace:"✅", strategy:"Insert into sorted part", use:"Nearly sorted", deep:"Insertion Sort builds final sorted array one item at a time. Excellent for small or nearly sorted arrays." },
+    quick: { name:"Quick Sort", color:"#facc15", best:"Ω(n log n)", avg:"Θ(n log n)", worst:"O(n²)", space:"O(log n)", stable:"❌", inplace:"✅", strategy:"Divide & Conquer (pivot)", use:"General purpose", deep:"Quick Sort uses divide-and-conquer with a pivot. Very fast in practice, but worst-case O(n²). Randomized pivot avoids worst-case." },
+    merge: { name:"Merge Sort", color:"#4ade80", best:"Ω(n log n)", avg:"Θ(n log n)", worst:"O(n log n)", space:"O(n)", stable:"✅", inplace:"❌", strategy:"Divide & Conquer (merge)", use:"Stable / large data", deep:"Merge Sort divides, sorts, and merges. Guaranteed O(n log n), stable, but uses extra memory." },
+    heap: { name:"Heap Sort", color:"#fb923c", best:"Ω(n log n)", avg:"Θ(n log n)", worst:"O(n log n)", space:"O(1)", stable:"❌", inplace:"✅", strategy:"Heap based", use:"Memory constrained", deep:"Heap Sort uses a binary heap. In-place and O(n log n) but not stable. Good when memory is limited." }
+  };
+  
+  // Code snippets (5 languages) – abbreviated for brevity but fully functional
+  const codeSnippets = {
+    bubble: { python:"def bubble_sort(arr):\n    n = len(arr)\n    for i in range(n-1):\n        for j in range(n-i-1):\n            if arr[j] > arr[j+1]:\n                arr[j], arr[j+1] = arr[j+1], arr[j]\n    return arr", java:"void bubbleSort(int[] arr) {\n    int n = arr.length;\n    for (int i = 0; i < n-1; i++)\n        for (int j = 0; j < n-i-1; j++)\n            if (arr[j] > arr[j+1]) {\n                int temp = arr[j];\n                arr[j] = arr[j+1];\n                arr[j+1] = temp;\n            }\n}", cpp:"void bubbleSort(int arr[], int n) {\n    for (int i = 0; i < n-1; i++)\n        for (int j = 0; j < n-i-1; j++)\n            if (arr[j] > arr[j+1])\n                swap(arr[j], arr[j+1]);\n}", javascript:"function bubbleSort(arr) {\n    for (let i = 0; i < arr.length-1; i++)\n        for (let j = 0; j < arr.length-i-1; j++)\n            if (arr[j] > arr[j+1])\n                [arr[j], arr[j+1]] = [arr[j+1], arr[j]];\n    return arr;\n}", c:"void bubbleSort(int arr[], int n) {\n    for (int i = 0; i < n-1; i++)\n        for (int j = 0; j < n-i-1; j++)\n            if (arr[j] > arr[j+1]) {\n                int temp = arr[j];\n                arr[j] = arr[j+1];\n                arr[j+1] = temp;\n            }\n}" },
+    selection: { python:"def selection_sort(arr):\n    n = len(arr)\n    for i in range(n):\n        min_idx = i\n        for j in range(i+1, n):\n            if arr[j] < arr[min_idx]:\n                min_idx = j\n        arr[i], arr[min_idx] = arr[min_idx], arr[i]\n    return arr", java:"void selectionSort(int[] arr) {\n    int n = arr.length;\n    for (int i = 0; i < n-1; i++) {\n        int minIdx = i;\n        for (int j = i+1; j < n; j++)\n            if (arr[j] < arr[minIdx]) minIdx = j;\n        int temp = arr[minIdx];\n        arr[minIdx] = arr[i];\n        arr[i] = temp;\n    }\n}", cpp:"void selectionSort(int arr[], int n) {\n    for (int i = 0; i < n-1; i++) {\n        int minIdx = i;\n        for (int j = i+1; j < n; j++)\n            if (arr[j] < arr[minIdx]) minIdx = j;\n        swap(arr[i], arr[minIdx]);\n    }\n}", javascript:"function selectionSort(arr) {\n    for (let i = 0; i < arr.length; i++) {\n        let minIdx = i;\n        for (let j = i+1; j < arr.length; j++)\n            if (arr[j] < arr[minIdx]) minIdx = j;\n        [arr[i], arr[minIdx]] = [arr[minIdx], arr[i]];\n    }\n    return arr;\n}", c:"void selectionSort(int arr[], int n) {\n    for (int i = 0; i < n-1; i++) {\n        int minIdx = i;\n        for (int j = i+1; j < n; j++)\n            if (arr[j] < arr[minIdx]) minIdx = j;\n        int temp = arr[minIdx];\n        arr[minIdx] = arr[i];\n        arr[i] = temp;\n    }\n}" },
+    insertion: { python:"def insertion_sort(arr):\n    for i in range(1, len(arr)):\n        key = arr[i]\n        j = i-1\n        while j >= 0 and arr[j] > key:\n            arr[j+1] = arr[j]\n            j -= 1\n        arr[j+1] = key\n    return arr", java:"void insertionSort(int[] arr) {\n    for (int i = 1; i < arr.length; i++) {\n        int key = arr[i];\n        int j = i-1;\n        while (j >= 0 && arr[j] > key) {\n            arr[j+1] = arr[j];\n            j--;\n        }\n        arr[j+1] = key;\n    }\n}", cpp:"void insertionSort(int arr[], int n) {\n    for (int i = 1; i < n; i++) {\n        int key = arr[i];\n        int j = i-1;\n        while (j >= 0 && arr[j] > key) {\n            arr[j+1] = arr[j];\n            j--;\n        }\n        arr[j+1] = key;\n    }\n}", javascript:"function insertionSort(arr) {\n    for (let i = 1; i < arr.length; i++) {\n        let key = arr[i];\n        let j = i-1;\n        while (j >= 0 && arr[j] > key) {\n            arr[j+1] = arr[j];\n            j--;\n        }\n        arr[j+1] = key;\n    }\n    return arr;\n}", c:"void insertionSort(int arr[], int n) {\n    for (int i = 1; i < n; i++) {\n        int key = arr[i];\n        int j = i-1;\n        while (j >= 0 && arr[j] > key) {\n            arr[j+1] = arr[j];\n            j--;\n        }\n        arr[j+1] = key;\n    }\n}" },
+    quick: { python:"def quick_sort(arr):\n    if len(arr) <= 1: return arr\n    pivot = arr[-1]\n    left = [x for x in arr[:-1] if x <= pivot]\n    right = [x for x in arr[:-1] if x > pivot]\n    return quick_sort(left) + [pivot] + quick_sort(right)", java:"void quickSort(int[] arr, int low, int high) {\n    if (low < high) {\n        int pi = partition(arr, low, high);\n        quickSort(arr, low, pi-1);\n        quickSort(arr, pi+1, high);\n    }\n}\nint partition(int[] arr, int low, int high) {\n    int pivot = arr[high];\n    int i = low-1;\n    for (int j=low; j<high; j++)\n        if (arr[j] <= pivot) {\n            i++;\n            int temp = arr[i]; arr[i] = arr[j]; arr[j] = temp;\n        }\n    int temp = arr[i+1]; arr[i+1] = arr[high]; arr[high] = temp;\n    return i+1;\n}", cpp:"int partition(int arr[], int low, int high) {\n    int pivot = arr[high];\n    int i = low-1;\n    for (int j=low; j<high; j++)\n        if (arr[j] <= pivot) swap(arr[++i], arr[j]);\n    swap(arr[i+1], arr[high]);\n    return i+1;\n}\nvoid quickSort(int arr[], int low, int high) {\n    if (low < high) {\n        int pi = partition(arr, low, high);\n        quickSort(arr, low, pi-1);\n        quickSort(arr, pi+1, high);\n    }\n}", javascript:"function quickSort(arr) {\n    if (arr.length <= 1) return arr;\n    const pivot = arr[arr.length-1];\n    const left = [], right = [];\n    for (let i = 0; i < arr.length-1; i++)\n        arr[i] <= pivot ? left.push(arr[i]) : right.push(arr[i]);\n    return [...quickSort(left), pivot, ...quickSort(right)];\n}", c:"int partition(int arr[], int low, int high) {\n    int pivot = arr[high];\n    int i = low-1;\n    for (int j = low; j < high; j++)\n        if (arr[j] <= pivot) {\n            i++;\n            int temp = arr[i]; arr[i] = arr[j]; arr[j] = temp;\n        }\n    int temp = arr[i+1]; arr[i+1] = arr[high]; arr[high] = temp;\n    return i+1;\n}\nvoid quickSort(int arr[], int low, int high) {\n    if (low < high) {\n        int pi = partition(arr, low, high);\n        quickSort(arr, low, pi-1);\n        quickSort(arr, pi+1, high);\n    }\n}" },
+    merge: { python:"def merge_sort(arr):\n    if len(arr) <= 1: return arr\n    mid = len(arr)//2\n    left = merge_sort(arr[:mid])\n    right = merge_sort(arr[mid:])\n    return merge(left, right)\ndef merge(left, right):\n    result = []\n    i = j = 0\n    while i < len(left) and j < len(right):\n        if left[i] <= right[j]:\n            result.append(left[i]); i+=1\n        else:\n            result.append(right[j]); j+=1\n    result.extend(left[i:]); result.extend(right[j:])\n    return result", java:"void mergeSort(int[] arr, int l, int r) {\n    if (l < r) {\n        int m = l + (r-l)/2;\n        mergeSort(arr, l, m);\n        mergeSort(arr, m+1, r);\n        merge(arr, l, m, r);\n    }\n}\nvoid merge(int[] arr, int l, int m, int r) {\n    int[] left = Arrays.copyOfRange(arr, l, m+1);\n    int[] right = Arrays.copyOfRange(arr, m+1, r+1);\n    int i=0, j=0, k=l;\n    while (i < left.length && j < right.length)\n        arr[k++] = (left[i] <= right[j]) ? left[i++] : right[j++];\n    while (i < left.length) arr[k++] = left[i++];\n    while (j < right.length) arr[k++] = right[j++];\n}", cpp:"void merge(int arr[], int l, int m, int r) {\n    int n1 = m-l+1, n2 = r-m;\n    int L[n1], R[n2];\n    for (int i=0; i<n1; i++) L[i] = arr[l+i];\n    for (int j=0; j<n2; j++) R[j] = arr[m+1+j];\n    int i=0, j=0, k=l;\n    while (i<n1 && j<n2) arr[k++] = (L[i]<=R[j]) ? L[i++] : R[j++];\n    while (i<n1) arr[k++] = L[i++];\n    while (j<n2) arr[k++] = R[j++];\n}\nvoid mergeSort(int arr[], int l, int r) {\n    if (l < r) {\n        int m = l+(r-l)/2;\n        mergeSort(arr, l, m);\n        mergeSort(arr, m+1, r);\n        merge(arr, l, m, r);\n    }\n}", javascript:"function mergeSort(arr) {\n    if (arr.length <= 1) return arr;\n    const mid = Math.floor(arr.length/2);\n    const left = mergeSort(arr.slice(0,mid));\n    const right = mergeSort(arr.slice(mid));\n    return merge(left, right);\n}\nfunction merge(left, right) {\n    let result = [], i=0, j=0;\n    while (i < left.length && j < right.length)\n        result.push(left[i] <= right[j] ? left[i++] : right[j++]);\n    return result.concat(left.slice(i)).concat(right.slice(j));\n}", c:"void merge(int arr[], int l, int m, int r) {\n    int n1 = m-l+1, n2 = r-m;\n    int L[n1], R[n2];\n    for (int i = 0; i < n1; i++) L[i] = arr[l+i];\n    for (int j = 0; j < n2; j++) R[j] = arr[m+1+j];\n    int i = 0, j = 0, k = l;\n    while (i < n1 && j < n2)\n        arr[k++] = (L[i] <= R[j]) ? L[i++] : R[j++];\n    while (i < n1) arr[k++] = L[i++];\n    while (j < n2) arr[k++] = R[j++];\n}\nvoid mergeSort(int arr[], int l, int r) {\n    if (l < r) {\n        int m = l + (r-l)/2;\n        mergeSort(arr, l, m);\n        mergeSort(arr, m+1, r);\n        merge(arr, l, m, r);\n    }\n}" },
+    heap: { python:"def heapify(arr, n, i):\n    largest = i\n    l = 2*i+1; r = 2*i+2\n    if l < n and arr[l] > arr[largest]: largest = l\n    if r < n and arr[r] > arr[largest]: largest = r\n    if largest != i:\n        arr[i], arr[largest] = arr[largest], arr[i]\n        heapify(arr, n, largest)\ndef heap_sort(arr):\n    n = len(arr)\n    for i in range(n//2-1, -1, -1):\n        heapify(arr, n, i)\n    for i in range(n-1, 0, -1):\n        arr[0], arr[i] = arr[i], arr[0]\n        heapify(arr, i, 0)\n    return arr", java:"void heapify(int[] arr, int n, int i) {\n    int largest = i, l = 2*i+1, r = 2*i+2;\n    if (l < n && arr[l] > arr[largest]) largest = l;\n    if (r < n && arr[r] > arr[largest]) largest = r;\n    if (largest != i) {\n        int swap = arr[i]; arr[i] = arr[largest]; arr[largest] = swap;\n        heapify(arr, n, largest);\n    }\n}\nvoid heapSort(int[] arr) {\n    int n = arr.length;\n    for (int i = n/2-1; i >= 0; i--) heapify(arr, n, i);\n    for (int i = n-1; i > 0; i--) {\n        int temp = arr[0]; arr[0] = arr[i]; arr[i] = temp;\n        heapify(arr, i, 0);\n    }\n}", cpp:"void heapify(int arr[], int n, int i) {\n    int largest = i, l = 2*i+1, r = 2*i+2;\n    if (l < n && arr[l] > arr[largest]) largest = l;\n    if (r < n && arr[r] > arr[largest]) largest = r;\n    if (largest != i) {\n        swap(arr[i], arr[largest]);\n        heapify(arr, n, largest);\n    }\n}\nvoid heapSort(int arr[], int n) {\n    for (int i = n/2-1; i >= 0; i--) heapify(arr, n, i);\n    for (int i = n-1; i > 0; i--) {\n        swap(arr[0], arr[i]);\n        heapify(arr, i, 0);\n    }\n}", javascript:"function heapSort(arr) {\n    let n = arr.length;\n    const heapify = (n, i) => {\n        let largest = i, l = 2*i+1, r = 2*i+2;\n        if (l < n && arr[l] > arr[largest]) largest = l;\n        if (r < n && arr[r] > arr[largest]) largest = r;\n        if (largest !== i) {\n            [arr[i], arr[largest]] = [arr[largest], arr[i]];\n            heapify(n, largest);\n        }\n    };\n    for (let i = Math.floor(n/2)-1; i >= 0; i--) heapify(n, i);\n    for (let i = n-1; i > 0; i--) {\n        [arr[0], arr[i]] = [arr[i], arr[0]];\n        heapify(i, 0);\n    }\n    return arr;\n}", c:"void heapify(int arr[], int n, int i) {\n    int largest = i, l = 2*i+1, r = 2*i+2;\n    if (l < n && arr[l] > arr[largest]) largest = l;\n    if (r < n && arr[r] > arr[largest]) largest = r;\n    if (largest != i) {\n        int temp = arr[i]; arr[i] = arr[largest]; arr[largest] = temp;\n        heapify(arr, n, largest);\n    }\n}\nvoid heapSort(int arr[], int n) {\n    for (int i = n/2-1; i >= 0; i--) heapify(arr, n, i);\n    for (int i = n-1; i > 0; i--) {\n        int temp = arr[0]; arr[0] = arr[i]; arr[i] = temp;\n        heapify(arr, i, 0);\n    }\n}" }
+  };
+  
+  // Step generators (same as before, functional)
+  function range(s,e){let r=[]; for(let i=s;i<e;i++)r.push(i); return r; }
+  function bubbleGen(a){let steps=[],n=a.length; for(let i=0;i<n-1;i++){for(let j=0;j<n-i-1;j++){steps.push({arr:[...a],comparing:[j,j+1],compareVals:[a[j],a[j+1]],sorted:range(n-i,n)}); if(a[j]>a[j+1]){let v1=a[j],v2=a[j+1]; [a[j],a[j+1]]=[a[j+1],a[j]]; steps.push({arr:[...a],swapping:[j,j+1],swapValues:[v1,v2],sorted:range(n-i,n),explain:`${v1} > ${v2} → swap`});}}} steps.push({arr:a,sorted:range(0,n)}); return steps; }
+  function selectionGen(a){let steps=[],n=a.length; for(let i=0;i<n-1;i++){let minIdx=i; for(let j=i+1;j<n;j++){steps.push({arr:[...a],comparing:[j,minIdx],compareVals:[a[j],a[minIdx]],sorted:range(0,i),selected:i,minBar:minIdx}); if(a[j]<a[minIdx])minIdx=j;} if(minIdx!==i){let v1=a[i],v2=a[minIdx]; [a[i],a[minIdx]]=[a[minIdx],a[i]]; steps.push({arr:[...a],swapping:[i,minIdx],swapValues:[v1,v2],sorted:range(0,i+1),minBar:i,explain:`New min → swap ${v1} ↔ ${v2}`});}else steps.push({arr:[...a],sorted:range(0,i+1)});} steps.push({arr:a,sorted:range(0,n)}); return steps; }
+  function insertionGen(a){let steps=[],n=a.length; steps.push({arr:[...a],sorted:[0]}); for(let i=1;i<n;i++){let key=a[i],j=i-1; steps.push({arr:[...a],comparing:[j,i],compareVals:[a[j],key],selected:i,explain:`Insert ${key}`}); while(j>=0&&a[j]>key){steps.push({arr:[...a],comparing:[j,j+1],compareVals:[a[j],a[j+1]]}); let v1=a[j],v2=a[j+1]; a[j+1]=a[j]; steps.push({arr:[...a],swapping:[j,j+1],swapValues:[v1,v2],selected:i,explain:`Shift ${v1} right`}); j--;} a[j+1]=key; steps.push({arr:[...a],sorted:range(0,i+1),selected:-1,explain:`Placed ${key}`});} steps.push({arr:a,sorted:range(0,n)}); return steps; }
+  function quickGen(a){let steps=[]; function part(l,r){let pivot=a[r],i=l-1; for(let j=l;j<r;j++){steps.push({arr:[...a],comparing:[j,r],compareVals:[a[j],pivot],pivot:r,explain:`Compare ${a[j]} vs pivot ${pivot}`}); if(a[j]<=pivot){i++; if(i!==j){let v1=a[i],v2=a[j]; [a[i],a[j]]=[a[j],a[i]]; steps.push({arr:[...a],swapping:[i,j],swapValues:[v1,v2],pivot:r,explain:`Swap ${v2} left`});}}} let v1=a[i+1],v2=a[r]; [a[i+1],a[r]]=[a[r],a[i+1]]; steps.push({arr:[...a],swapping:[i+1,r],swapValues:[v1,v2],pivot:i+1,explain:`Pivot placed`}); return i+1;} function qs(l,r){if(l<r){let p=part(l,r); qs(l,p-1); qs(p+1,r);}} qs(0,a.length-1); steps.push({arr:a,sorted:range(0,a.length)}); return steps; }
+  function mergeGen(a){let steps=[]; function merge(l,m,r){let left=a.slice(l,m+1),right=a.slice(m+1,r+1),i=0,j=0,k=l; while(i<left.length&&j<right.length){steps.push({arr:[...a],comparing:[l+i,m+1+j],compareVals:[left[i],right[j]],explain:`Compare ${left[i]} and ${right[j]}`}); if(left[i]<=right[j])a[k++]=left[i++]; else a[k++]=right[j++]; steps.push({arr:[...a],swapping:[k-1]});} while(i<left.length){a[k++]=left[i++]; steps.push({arr:[...a],swapping:[k-1]});} while(j<right.length){a[k++]=right[j++]; steps.push({arr:[...a],swapping:[k-1]});}} function ms(l,r){if(l<r){let m=Math.floor((l+r)/2); ms(l,m); ms(m+1,r); merge(l,m,r);}} ms(0,a.length-1); steps.push({arr:a,sorted:range(0,a.length)}); return steps; }
+  function heapGen(a){let steps=[],n=a.length; function heapify(n,i){let largest=i,l=2*i+1,r=2*i+2; if(l<n&&a[l]>a[largest])largest=l; if(r<n&&a[r]>a[largest])largest=r; if(largest!==i){let v1=a[i],v2=a[largest]; [a[i],a[largest]]=[a[largest],a[i]]; steps.push({arr:[...a],swapping:[i,largest],swapValues:[v1,v2],sorted:range(n,a.length),explain:`Heapify swap`}); heapify(n,largest);}else{if(l<n)steps.push({arr:[...a],comparing:[l,i],compareVals:[a[l],a[i]],sorted:range(n,a.length)}); if(r<n)steps.push({arr:[...a],comparing:[r,i],compareVals:[a[r],a[i]],sorted:range(n,a.length)});}} for(let i=Math.floor(n/2)-1;i>=0;i--)heapify(n,i); for(let i=n-1;i>0;i--){let v1=a[0],v2=a[i]; [a[0],a[i]]=[a[i],a[0]]; steps.push({arr:[...a],swapping:[0,i],swapValues:[v1,v2],sorted:range(i,n),explain:`Extract max`}); heapify(i,0);} steps.push({arr:a,sorted:range(0,n)}); return steps; }
+  const ALGO_LIB = { bubble:{...ALGO_META.bubble,gen:bubbleGen}, selection:{...ALGO_META.selection,gen:selectionGen}, insertion:{...ALGO_META.insertion,gen:insertionGen}, quick:{...ALGO_META.quick,gen:quickGen}, merge:{...ALGO_META.merge,gen:mergeGen}, heap:{...ALGO_META.heap,gen:heapGen} };
+
+  // ======================== GLOBAL STATE ========================
+  let currentMode="single", selectedAlgos=["bubble"], originalArray=[], arraySize=24, speedMs=85;
+  let activeInstances={}, animationTimer=null, isAnimating=false, logEntries=[];
+  let learningMode=false, predictionMode=false, pendingPrediction=false;
+  let startTime=0, stepCount=0, compCount=0, swapCount=0, finalComparisons={};
+  let totalPoints=0;
+  let audioCtx=null;
+  function playBeep(){try{if(!audioCtx)audioCtx=new (window.AudioContext||window.webkitAudioContext)(); let osc=audioCtx.createOscillator(), gain=audioCtx.createGain(); osc.connect(gain); gain.connect(audioCtx.destination); osc.frequency.value=880; gain.gain.value=0.1; osc.start(); gain.gain.exponentialRampToValueAtTime(0.00001,audioCtx.currentTime+0.1);}catch(e){}} function playPop(){try{if(!audioCtx)audioCtx=new AudioContext(); let osc=audioCtx.createOscillator(), gain=audioCtx.createGain(); osc.connect(gain); gain.connect(audioCtx.destination); osc.frequency.value=440; gain.gain.value=0.1; osc.start(); gain.gain.exponentialRampToValueAtTime(0.00001,audioCtx.currentTime+0.1);}catch(e){}}
+  function loadPoints(){ let saved=localStorage.getItem("chronosort_points"); totalPoints=saved?parseInt(saved):0; updatePointsUI(); }
+  function savePoints(){ localStorage.setItem("chronosort_points", totalPoints); updatePointsUI(); }
+  function updatePointsUI(){ let badge=document.getElementById("totalPointsBadge"); if(badge)badge.innerText=`🏆 Points: ${totalPoints}`; }
+  function addPoints(amount, reason){ totalPoints+=amount; savePoints(); showMessage(`🎉 +${amount} points! ${reason}`); }
+  function awardSortingPoints(algorithmId, comparisons){ let theoretical=arraySize*Math.log2(arraySize); let efficiency=Math.min(100,Math.max(0,Math.floor((theoretical/comparisons)*100))); let earned=Math.floor(efficiency/10); if(earned>0){ addPoints(earned, `Sorting efficiency ${efficiency}%`); } else { addPoints(1, "Completion reward"); } }
+  
+  // Challenge: 5 consecutive questions
+  let challengeActive=false, challengeQuestionsRemaining=[], challengeCurrentIndex=0, challengeTotalScore=0, challengeTotalQuestions=5;
+  const challengeBank = [
+    { q: "Which algorithm has O(n log n) average time and is stable?", a: "merge" },
+    { q: "Which sorting algorithm is in‑place but not stable?", a: "heap" },
+    { q: "Which algorithm works best on nearly sorted data?", a: "insertion" },
+    { q: "Which algorithm uses a pivot element?", a: "quick" },
+    { q: "Which algorithm has O(1) extra space and is not stable?", a: "heap" },
+    { q: "Which algorithm repeatedly swaps adjacent elements?", a: "bubble" },
+    { q: "Which algorithm has the worst best‑case complexity O(n²)?", a: "selection" },
+    { q: "Which algorithm is divide & conquer and stable?", a: "merge" },
+    { q: "Which algorithm builds a binary heap first?", a: "heap" },
+    { q: "Which algorithm is best for small datasets (n < 50)?", a: "insertion" }
+  ];
+  function askNextChallenge() {
+    if (!challengeActive) return;
+    if (challengeCurrentIndex >= challengeTotalQuestions) {
+      challengeModal.style.display = "block";
+      challengeQuestion.innerText = `🎉 Challenge completed! You scored ${challengeTotalScore} out of ${challengeTotalQuestions*10} points. 🎉`;
+      challengeOptions.innerHTML = `<button class="btn" id="closeChallengeFinal">Close</button>`;
+      document.getElementById("closeChallengeFinal").onclick = () => { challengeModal.style.display = "none"; challengeActive = false; };
+      return;
+    }
+    const q = challengeQuestionsRemaining[challengeCurrentIndex];
+    challengeQuestion.innerText = `Question ${challengeCurrentIndex+1}/${challengeTotalQuestions}: ${q.q}`;
+    let options = [q.a];
+    while(options.length < 3) {
+      let r = Object.keys(ALGO_META)[Math.floor(Math.random()*Object.keys(ALGO_META).length)];
+      if (!options.includes(r)) options.push(r);
+    }
+    options.sort(() => Math.random()-0.5);
+    challengeOptions.innerHTML = "";
+    options.forEach(opt => {
+      let btn = document.createElement("button");
+      btn.innerText = ALGO_META[opt].name;
+      btn.className = "btn";
+      btn.onclick = () => {
+        if (opt === q.a) {
+          challengeTotalScore += 10;
+          addPoints(10, "Challenge correct!");
+          showMessage("✅ Correct! +10 points");
+          playBeep();
+        } else {
+          showMessage(`❌ Wrong! The correct answer is ${ALGO_META[q.a].name}`);
+        }
+        challengeCurrentIndex++;
+        askNextChallenge();
+      };
+      challengeOptions.appendChild(btn);
+    });
+    challengeScoreDisplay.innerText = `Current score: ${challengeTotalScore} points`;
+    challengeModal.style.display = "block";
+  }
+  function startChallenge() {
+    if (challengeActive) return;
+    challengeActive = true;
+    challengeTotalScore = 0;
+    challengeCurrentIndex = 0;
+    let shuffled = [...challengeBank];
+    for (let i = shuffled.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+    }
+    challengeQuestionsRemaining = shuffled.slice(0, challengeTotalQuestions);
+    askNextChallenge();
+  }
+  
+  // ======================== DNA PANEL (SINGLE vs COMPARE) ========================
+  function updateDnaPanel() {
+    const dnaDiv = document.getElementById("dnaContent");
+    if (currentMode === "single" && selectedAlgos.length === 1) {
+      const a = ALGO_META[selectedAlgos[0]];
+      dnaDiv.innerHTML = `<strong>${a.name}</strong><br>
+                          Strategy: ${a.strategy}<br>
+                          Stable: ${a.stable}<br>
+                          In‑place: ${a.inplace}<br>
+                          Best use: ${a.use}<br>
+                          <span style="color:#00f2fe;">Time: ${a.best} (best) | ${a.avg} (avg) | ${a.worst} (worst)</span><br>
+                          <span style="color:#4ade80;">Space: ${a.space}</span><br><br>
+                          💡 Insight: ${a.deep}`;
+    } else if (selectedAlgos.length > 1) {
+      // Compare multiple algorithms
+      let bestTimeAlgo = null;
+      let bestSpaceAlgo = null;
+      let stableAlgos = [];
+      let unstableAlgos = [];
+      let avgValue = (c) => {
+        if (c.includes("n²")) return 2;
+        if (c.includes("n log n")) return 1;
+        if (c.includes("n")) return 0;
+        return 2;
+      };
+      for (let id of selectedAlgos) {
+        const a = ALGO_META[id];
+        const val = avgValue(a.avg);
+        if (!bestTimeAlgo || val < avgValue(bestTimeAlgo.avg)) bestTimeAlgo = a;
+        if (!bestSpaceAlgo || (a.space !== "O(n)" && bestSpaceAlgo.space === "O(n)")) bestSpaceAlgo = a;
+        if (a.stable === "✅") stableAlgos.push(a.name);
+        else unstableAlgos.push(a.name);
+      }
+      let winnerMsg = `<div style="border-bottom:1px solid var(--border-glow); margin-bottom:8px; padding-bottom:8px;"><span style="color:var(--neon-gold); font-weight:bold;">🏆 BEST AVERAGE TIME:</span> ${bestTimeAlgo.name} (${bestTimeAlgo.avg})</div>`;
+      winnerMsg += `<div style="margin-bottom:8px;"><span style="color:var(--neon-cyan);">💾 BEST SPACE:</span> ${bestSpaceAlgo.name} (${bestSpaceAlgo.space})</div>`;
+      winnerMsg += `<div style="margin-bottom:8px;"><span style="color:var(--neon-green);">🔒 STABILITY:</span> ${stableAlgos.length ? "Stable: " + stableAlgos.join(", ") : "None"} | ${unstableAlgos.length ? "Unstable: " + unstableAlgos.join(", ") : ""}</div>`;
+      winnerMsg += `<div style="margin-top:12px; font-size:0.75rem;">📌 <strong>Recommendation:</strong> For general use, <strong style="color:${bestTimeAlgo.color}">${bestTimeAlgo.name}</strong> offers the best average performance. ${bestTimeAlgo.stable === "✅" ? "It is also stable." : "It is not stable, but faster."}</div>`;
+      dnaDiv.innerHTML = winnerMsg;
+    } else {
+      dnaDiv.innerHTML = "No algorithm selected.";
+    }
+  }
+  
+  // Visualizer core
+  let vizContainer, algoListDiv, playBtn, stopBtn, resetBtn, stepBack, stepForward, toast, logDiv, stepLogContainer, finalCanvas, exportBtn, perfMeterSpan, sizeSlider, sizeVal, speedSlider, speedLabel, randomBtn, nearlyBtn, reverseBtn, duplicateBtn, applyCustomBtn, customInput, challengeBtn, challengeModal, challengeQuestion, challengeOptions, challengeScoreDisplay, closeChallengeBtn, codeTabsDiv, codeContentDiv, dnaDiv, toggleLogBtn, learningToggle, predictionToggle, totalPointsBadge, complexityBody;
+  function showMessage(msg){if(toast){toast.textContent=msg; toast.style.transform="translateX(0)"; setTimeout(()=>toast.style.transform="translateX(120%)",2500);}}
+  function randomArray(len){return Array.from({length:len},()=>Math.floor(Math.random()*85)+15);}
+  function nearlySortedArray(len){let arr=randomArray(len); arr.sort((a,b)=>a-b); for(let i=0;i<Math.floor(len/10);i++){let i1=Math.floor(Math.random()*len),i2=Math.floor(Math.random()*len); [arr[i1],arr[i2]]=[arr[i2],arr[i1]];} showMessage("📈 Nearly sorted: Insertion Sort will be very fast (O(n) behavior)."); return arr;}
+  function reverseArray(len){let arr=randomArray(len).sort((a,b)=>b-a); showMessage("🔻 Reverse sorted: Worst case for many algorithms - Quick Sort may hit O(n²)."); return arr;}
+  function duplicateArray(len){let arr=randomArray(len); for(let i=0;i<len/3;i++)arr[Math.floor(Math.random()*len)]=arr[Math.floor(Math.random()*len)]; showMessage("🔄 Duplicates: Stability matters! Check Stable ✅ column."); return arr;}
+  function updateArrayAndReset(arr){originalArray=arr.slice(); arraySize=originalArray.length; sizeSlider.value=arraySize; sizeVal.innerText=arraySize; resetAllVisuals(); renderAllCards();}
+  function drawFinalGraph(){if(!finalCanvas)return; let ctx=finalCanvas.getContext('2d'); let w=finalCanvas.clientWidth, h=150; finalCanvas.width=w; finalCanvas.height=h; ctx.clearRect(0,0,w,h); let maxComp=Math.max(...Object.values(finalComparisons),1); let xStep=w/(selectedAlgos.length+1); selectedAlgos.forEach((id,i)=>{ let comps=finalComparisons[id]||0; let barHeight=(comps/maxComp)*(h-30); ctx.fillStyle=ALGO_META[id].color; ctx.fillRect(xStep*(i+1)-15, h-barHeight, 30, barHeight); ctx.fillStyle=document.body.classList.contains('light')?'#0a0f2a':'#fff'; ctx.font="10px monospace"; ctx.fillText(ALGO_META[id].name, xStep*(i+1)-20, h-5); ctx.fillText(comps, xStep*(i+1)-10, h-barHeight-3); });}
+  function exportGraph(){let canvas=finalCanvas; let link=document.createElement('a'); link.download='sorting_graph.png'; link.href=canvas.toDataURL(); link.click(); showMessage("Graph exported!");}
+  function buildComplexityTable(){ complexityBody.innerHTML = ""; Object.keys(ALGO_META).forEach(k=>{const a=ALGO_META[k]; complexityBody.innerHTML+=`<tr><td style="color:${a.color}">${a.name}</td><td class="best">${a.best}</td><td class="avg">${a.avg}</td><td class="worst">${a.worst}</td><td class="space">${a.space}</td><td style="color:${a.stable==='✅'?'#4ade80':'#ff66c0'}">${a.stable}</td></tr>`;}); }
+  function renderAllCards(){if(!originalArray.length)originalArray=randomArray(24); let count=selectedAlgos.length; vizContainer.className=`viz-grid ${count===1?'single':count===2?'double':'triple'}`; vizContainer.innerHTML=""; selectedAlgos.forEach(id=>{let algo=ALGO_LIB[id]; let card=document.createElement("div"); card.className="sort-card"; if(selectedAlgos.length===1)card.classList.add("selected"); card.id=`card-${id}`; card.innerHTML=`<div style="display:flex; justify-content:space-between;"><span style="color:${algo.color}">${algo.name}</span><span>${algo.avg}</span></div><div class="bars-container" id="bars-${id}"></div><div class="progress-bar"><div class="progress-fill" id="progFill-${id}"></div></div><div class="stats-row"><span>📊 comp: <span id="compVal-${id}">0</span></span><span>🔄 swaps: <span id="swapVal-${id}">0</span></span><span id="statusMsg-${id}">ready</span></div>`; card.onclick=()=>{ if (currentMode === "single") { updateDnaPanel(); } let lang="python"; let code=codeSnippets[id][lang]; codeContentDiv.innerText=code; }; vizContainer.appendChild(card); renderBarsForAlgo(id,originalArray,{});});}
+  function renderBarsForAlgo(algoId,arr,state){let container=document.getElementById(`bars-${algoId}`); if(!container)return; let maxVal=Math.max(...arr,1); let{comparing=[],swapping=[],sorted=[],pivot=-1,minBar=-1,selected=-1}=state; container.innerHTML=""; arr.forEach((val,idx)=>{let unit=document.createElement("div"); unit.className="bar-unit"; let valueSpan=document.createElement("div"); valueSpan.className="bar-value"; valueSpan.innerText=val; let barDiv=document.createElement("div"); barDiv.className="bar"; barDiv.style.height=`${(val/maxVal)*100}%`; if(sorted.includes(idx))barDiv.classList.add("sorted"); else if(swapping.includes(idx))barDiv.classList.add("swapping"); else if(comparing.includes(idx))barDiv.classList.add("comparing"); unit.appendChild(valueSpan); unit.appendChild(barDiv); container.appendChild(unit);});}
+  function initInstances(){activeInstances={}; selectedAlgos.forEach(id=>{let steps=ALGO_LIB[id].gen([...originalArray]); activeInstances[id]={steps,stepIdx:0,displayComps:0,displaySwaps:0,done:false};});}
+  function updateUI(id,comps,swaps,progress,status){let c=document.getElementById(`compVal-${id}`); if(c)c.innerText=comps; let s=document.getElementById(`swapVal-${id}`); if(s)s.innerText=swaps; let fill=document.getElementById(`progFill-${id}`); if(fill)fill.style.width=`${progress}%`; let stat=document.getElementById(`statusMsg-${id}`); if(stat)stat.innerText=status;}
+  function resetAllVisuals(){if(animationTimer)clearTimeout(animationTimer); isAnimating=false; playBtn.disabled=false; stopBtn.disabled=true; stepBack.disabled=true; stepForward.disabled=false; initInstances(); clearLog(); selectedAlgos.forEach(id=>{let inst=activeInstances[id]; if(inst&&inst.steps.length){renderBarsForAlgo(id,inst.steps[0].arr,inst.steps[0]); updateUI(id,0,0,0,"ready");}}); finalComparisons={}; drawFinalGraph(); updatePerfMeter(0,0,0,0); updateDnaPanel();}
+  function clearLog(){ logEntries=[]; updateLogUI(); }
+  function addLogEntry(type, algoId, val1, val2, explain){ let algoName=ALGO_META[algoId].name; let time=new Date().toLocaleTimeString().slice(0,8); let msg=type==='compare'?`[${time}] 🔍 ${algoName} compared ${val1} ? ${val2}`:`[${time}] 🔄 ${algoName} swapped ${val1} ↔ ${val2}`; if(learningMode && explain) msg+=` → ${explain}`; logEntries.unshift(msg); if(logEntries.length>50)logEntries.pop(); updateLogUI(); if(learningMode) addStepLog(msg); }
+  function updateLogUI(){ if(logEntries.length===0){ logDiv.innerHTML="No activity yet. Start sorting to see comparisons and swaps."; return; } logDiv.innerHTML=logEntries.map(msg=>`<div style="border-bottom:1px solid rgba(255,255,255,0.1); padding:3px 0;">${msg}</div>`).join(''); }
+  function addStepLog(msg){ let container=document.getElementById("stepLogContainer"); if(container) container.innerHTML+=`<div class="step-log-entry">${msg}</div>`; }
+  function updatePerfMeter(elapsed, comps, swaps, steps){ let compPerSec=elapsed>0?(comps/elapsed)*1000:0; let swapPerSec=elapsed>0?(swaps/elapsed)*1000:0; let efficiency=elapsed>0?Math.min(100,Math.floor((arraySize*Math.log2(arraySize)/(comps+1))*100)):0; let memory=ALGO_META[selectedAlgos[0]]?.space||"--"; perfMeterSpan.innerHTML=`<span>⏱️ Time: ${elapsed} ms</span><span>⚡ Comp/sec: ${Math.round(compPerSec)}</span><span>🔄 Swap/sec: ${Math.round(swapPerSec)}</span><span>📊 Efficiency: ${efficiency}%</span><span>💾 Memory: ${memory}</span>`; }
+  function processStep(inst,id,stepData){ let willSwap=!!stepData.swapping; if(predictionMode && !pendingPrediction && willSwap){ pendingPrediction=true; challengeModal.style.display="block"; challengeQuestion.innerText="Will a swap happen on the next step?"; challengeOptions.innerHTML=`<button class="btn" id="predictYes">YES</button><button class="btn" id="predictNo">NO</button>`; document.getElementById("predictYes").onclick=()=>{if(willSwap){addPoints(5,"Prediction correct!"); showMessage("✅ Correct! Swap happened.");}else{showMessage("❌ Wrong! No swap.");} pendingPrediction=false; challengeModal.style.display="none"; step();}; document.getElementById("predictNo").onclick=()=>{if(!willSwap){addPoints(5,"Prediction correct!"); showMessage("✅ Correct! No swap.");}else{showMessage("❌ Wrong! Swap did happen.");} pendingPrediction=false; challengeModal.style.display="none"; step();}; return false; } if(stepData.comparing){ inst.displayComps++; compCount++; if(stepData.compareVals)addLogEntry('compare',id,stepData.compareVals[0],stepData.compareVals[1],stepData.explain); playBeep();} if(stepData.swapping){ inst.displaySwaps++; swapCount++; if(stepData.swapValues)addLogEntry('swap',id,stepData.swapValues[0],stepData.swapValues[1],stepData.explain); playPop();} renderBarsForAlgo(id,stepData.arr,stepData); let prog=(inst.stepIdx/inst.steps.length)*100; updateUI(id,inst.displayComps,inst.displaySwaps,prog,stepData.swapping?"swapping":stepData.comparing?"comparing":"sort"); inst.stepIdx++; stepCount++; let elapsed=Date.now()-startTime; updatePerfMeter(elapsed,compCount,swapCount,stepCount); return true;}
+  function startSort(){if(isAnimating)return; initInstances(); clearLog(); startTime=Date.now(); stepCount=0; compCount=0; swapCount=0; finalComparisons={}; isAnimating=true; playBtn.disabled=true; stopBtn.disabled=false; stepBack.disabled=true; stepForward.disabled=false; function step(){if(!isAnimating)return; let allFinished=true; for(let id of selectedAlgos){let inst=activeInstances[id]; if(inst.done)continue; if(inst.stepIdx<inst.steps.length){allFinished=false; let success=processStep(inst,id,inst.steps[inst.stepIdx]); if(!success) return;}else{inst.done=true; finalComparisons[id]=inst.displayComps; updateUI(id,inst.displayComps,inst.displaySwaps,100,"✅ done");}} if(allFinished){finishSort(); return;} animationTimer=setTimeout(step,speedMs);} step();}
+  function finishSort(){isAnimating=false; clearTimeout(animationTimer); playBtn.disabled=false; stopBtn.disabled=true; stepBack.disabled=false; stepForward.disabled=false; drawFinalGraph(); showMessage("Sorting complete! 🎉"); let bestAlgo=selectedAlgos[0]; if(finalComparisons[bestAlgo]) awardSortingPoints(bestAlgo, finalComparisons[bestAlgo]);}
+  function stopSort(){isAnimating=false; clearTimeout(animationTimer); playBtn.disabled=false; stopBtn.disabled=true; stepBack.disabled=false; stepForward.disabled=false;}
+  function stepNext(){if(!isAnimating){if(!activeInstances)initInstances(); let any=false; for(let id of selectedAlgos){let inst=activeInstances[id]; if(inst&&inst.stepIdx<inst.steps.length){processStep(inst,id,inst.steps[inst.stepIdx]); any=true; break;}} if(!any)showMessage("End of steps");}}
+  function stepPrev(){if(isAnimating)return; if(!activeInstances)return; for(let id of selectedAlgos){let inst=activeInstances[id]; if(inst&&inst.stepIdx>0){inst.stepIdx--; let s=inst.steps[inst.stepIdx]; if(s.comparing&&inst.displayComps>0)inst.displayComps--; if(s.swapping&&inst.displaySwaps>0)inst.displaySwaps--; renderBarsForAlgo(id,s.arr,s); updateUI(id,inst.displayComps,inst.displaySwaps,(inst.stepIdx/inst.steps.length)*100,"prev"); break;}}}
+  function buildAlgoList(){algoListDiv.innerHTML=""; Object.keys(ALGO_LIB).forEach(key=>{let a=ALGO_META[key]; let div=document.createElement("div"); div.className=`algo-card ${selectedAlgos.includes(key)?"selected":""}`; div.style.cssText="background:rgba(30,40,70,0.6); border-radius:20px; padding:8px 12px; display:flex; justify-content:space-between; cursor:pointer; margin-bottom:6px; border:2px solid transparent;"; if(selectedAlgos.includes(key))div.style.borderColor="var(--neon-cyan)"; div.innerHTML=`<div><span style="display:inline-block; width:10px; height:10px; background:${a.color}; border-radius:3px; margin-right:8px;"></span>${a.name}</div><span>${a.avg}</span>`; div.onclick=()=>{if(currentMode==="single")selectedAlgos=[key]; else{if(selectedAlgos.includes(key))selectedAlgos=selectedAlgos.filter(a=>a!==key); else selectedAlgos.push(key);} buildAlgoList(); resetAllVisuals(); renderAllCards(); updateDnaPanel();}; algoListDiv.appendChild(div);});}
+  function initMain(){
+    vizContainer=document.getElementById("vizContainer"); algoListDiv=document.getElementById("algoList"); playBtn=document.getElementById("playBtn"); stopBtn=document.getElementById("stopBtn"); resetBtn=document.getElementById("resetBtn"); stepBack=document.getElementById("stepBackBtn"); stepForward=document.getElementById("stepForwardBtn"); toast=document.getElementById("toastMsg"); logDiv=document.getElementById("logEntries"); stepLogContainer=document.getElementById("stepLogContainer"); finalCanvas=document.getElementById("finalGraphCanvas"); exportBtn=document.getElementById("exportGraphBtn"); perfMeterSpan=document.getElementById("perfMeter"); sizeSlider=document.getElementById("sizeSlider"); sizeVal=document.getElementById("sizeVal"); speedSlider=document.getElementById("speedSlider"); speedLabel=document.getElementById("speedLabel"); randomBtn=document.getElementById("randomBtn"); nearlyBtn=document.getElementById("nearlyBtn"); reverseBtn=document.getElementById("reverseBtn"); duplicateBtn=document.getElementById("duplicateBtn"); applyCustomBtn=document.getElementById("applyCustomBtn"); customInput=document.getElementById("customInput"); challengeBtn=document.getElementById("challengeBtn"); challengeModal=document.getElementById("challengeModal"); challengeQuestion=document.getElementById("challengeQuestion"); challengeOptions=document.getElementById("challengeOptions"); challengeScoreDisplay=document.getElementById("challengeScoreDisplay"); closeChallengeBtn=document.getElementById("closeChallenge"); codeTabsDiv=document.getElementById("codeTabs"); codeContentDiv=document.getElementById("codeContent"); dnaDiv=document.getElementById("dnaContent"); toggleLogBtn=document.getElementById("toggleLogBtn"); learningToggle=document.getElementById("learningToggle"); predictionToggle=document.getElementById("predictionToggle"); totalPointsBadge=document.getElementById("totalPointsBadge"); complexityBody=document.getElementById("complexityBody");
+    exportBtn.onclick=exportGraph; challengeBtn.onclick=startChallenge; closeChallengeBtn.onclick=()=>{challengeModal.style.display="none"; challengeActive=false;}; toggleLogBtn.onclick=()=>{if(stepLogContainer.style.display==="none")stepLogContainer.style.display="block"; else stepLogContainer.style.display="none";}; learningToggle.onchange=e=>learningMode=e.target.checked; predictionToggle.onchange=e=>predictionMode=e.target.checked;
+    randomBtn.onclick=()=>{originalArray=randomArray(arraySize); updateArrayAndReset(originalArray);}; nearlyBtn.onclick=()=>{originalArray=nearlySortedArray(arraySize); updateArrayAndReset(originalArray);}; reverseBtn.onclick=()=>{originalArray=reverseArray(arraySize); updateArrayAndReset(originalArray);}; duplicateBtn.onclick=()=>{originalArray=duplicateArray(arraySize); updateArrayAndReset(originalArray);}; applyCustomBtn.onclick=()=>{let raw=customInput.value.trim(); if(raw){let parsed=raw.split(',').map(v=>parseInt(v.trim())).filter(v=>!isNaN(v)); if(parsed.length>=3){originalArray=parsed.slice(0,48); arraySize=originalArray.length; sizeSlider.value=arraySize; sizeVal.innerText=arraySize; resetAllVisuals(); renderAllCards(); showMessage("Custom array loaded");}}}; sizeSlider.oninput=(e)=>{arraySize=parseInt(e.target.value); sizeVal.innerText=arraySize; originalArray=randomArray(arraySize); resetAllVisuals(); renderAllCards();}; speedSlider.oninput=(e)=>{speedMs=parseInt(e.target.value); speedLabel.innerText=speedMs+"ms";}; playBtn.onclick=startSort; stopBtn.onclick=stopSort; resetBtn.onclick=()=>{if(isAnimating)stopSort(); originalArray=randomArray(arraySize); resetAllVisuals(); renderAllCards();}; stepBack.onclick=stepPrev; stepForward.onclick=stepNext;
+    buildAlgoList(); resetAllVisuals(); renderAllCards(); buildComplexityTable();
+    let langs=["python","java","cpp","javascript","c"]; let langDisplay = ["🐍 Python","☕ Java","⚙️ C++","🌐 JavaScript","🔵 C"]; langs.forEach((lang,idx)=>{let tab=document.createElement("div"); tab.className="code-tab"; tab.innerText=langDisplay[idx]; tab.onclick=()=>{document.querySelectorAll(".code-tab").forEach(t=>t.classList.remove("active")); tab.classList.add("active"); let algoId=selectedAlgos[0]; let code=codeSnippets[algoId][lang]; codeContentDiv.innerText=code;}; codeTabsDiv.appendChild(tab);}); document.querySelectorAll(".mode-pill").forEach(p=>p.addEventListener("click",(e)=>{currentMode=e.target.getAttribute("data-mode"); document.querySelectorAll(".mode-pill").forEach(p=>p.classList.remove("active")); e.target.classList.add("active"); if(currentMode==="single"&&selectedAlgos.length>1)selectedAlgos=[selectedAlgos[0]]; buildAlgoList(); resetAllVisuals(); renderAllCards(); updateDnaPanel();})); document.querySelectorAll("[data-theme]").forEach(btn=>{btn.onclick=()=>{let theme=btn.getAttribute("data-theme"); document.body.className=theme;};});
+    function initBackgroundBubbles(){let container=document.getElementById("bg-bubbles"); for(let i=0;i<40;i++){let size=Math.random()*80+30; let bubble=document.createElement("div"); bubble.className="bg-bubble"; bubble.style.width=size+"px"; bubble.style.height=size+"px"; bubble.style.left=Math.random()*100+"%"; bubble.style.top=Math.random()*100+"%"; bubble.style.animationDelay=Math.random()*10+"s"; bubble.style.animationDuration=Math.random()*15+8+"s"; bubble.style.background=`radial-gradient(circle at 30% 30%, hsl(${Math.random()*360}, 80%, 60%), hsl(${Math.random()*360}, 80%, 30%))`; container.appendChild(bubble); setInterval(()=>{bubble.style.background=`radial-gradient(circle at 30% 30%, hsl(${Math.random()*360}, 80%, 60%), hsl(${Math.random()*360}, 80%, 30%))`;},3000); setInterval(()=>{bubble.style.animation="pop 0.5s forwards"; setTimeout(()=>{bubble.style.animation="";},500);},Math.random()*15000+5000);}} initBackgroundBubbles();
+    loadPoints();
+    // Set initial DNA
+    updateDnaPanel();
+    let defaultCode = codeSnippets[selectedAlgos[0]]["python"];
+    codeContentDiv.innerText = defaultCode;
+  }
+  function initLoginBubbles(){const canvas=document.getElementById("loginBubbleCanvas"); canvas.width=window.innerWidth; canvas.height=window.innerHeight; let ctx=canvas.getContext("2d"); let bubbles=[]; function createBubble(){return {x:Math.random()*canvas.width, y:Math.random()*canvas.height, r:Math.random()*20+10, dx:(Math.random()-0.5)*0.5, dy:Math.random()*0.5+0.2, number:Math.floor(Math.random()*100), alpha:0.9, scale:1, lifetime:Math.random()*5000+3000, birth:Date.now()};} for(let i=0;i<50;i++)bubbles.push(createBubble()); function draw(){ctx.clearRect(0,0,canvas.width,canvas.height); const now=Date.now(); bubbles=bubbles.filter(b=>{let age=now-b.birth; if(age>b.lifetime){if(b.scale>0.05)b.scale*=0.95; else return false;} else if(age>b.lifetime-300)b.scale=Math.max(0.05,(b.lifetime-age)/300); return true;}); while(bubbles.length<50)bubbles.push(createBubble()); bubbles.forEach(b=>{ctx.save(); ctx.translate(b.x,b.y); ctx.scale(b.scale,b.scale); ctx.beginPath(); ctx.arc(0,0,b.r,0,Math.PI*2); ctx.fillStyle=`hsla(${Math.random()*360},80%,60%,${b.alpha*b.scale})`; ctx.fill(); ctx.strokeStyle="white"; ctx.lineWidth=2; ctx.stroke(); ctx.fillStyle="white"; ctx.font="bold 16px monospace"; ctx.fillText(b.number,-10,7); ctx.restore(); b.x+=b.dx; b.y+=b.dy; if(b.y>canvas.height+b.r)b.y=-b.r; if(b.x<0)b.x=canvas.width; if(b.x>canvas.width)b.x=0;}); requestAnimationFrame(draw);} draw();}
+  const loginOverlay=document.getElementById("loginOverlay"); const mainApp=document.getElementById("mainApp"); const loginBtn=document.getElementById("loginBtn"); const loginError=document.getElementById("loginError"); function validateAndLogin(){const name=document.getElementById("loginName").value.trim(); const email=document.getElementById("loginEmail").value.trim(); const pwd=document.getElementById("loginPassword").value.trim(); if(!name){loginError.innerText="❌ Enter name";return;} if(!email||!email.includes('@')){loginError.innerText="❌ Valid email";return;} if(pwd.length<6){loginError.innerText="❌ Password min 6 chars";return;} loginOverlay.style.opacity='0'; setTimeout(()=>{loginOverlay.style.display='none'; mainApp.classList.add('visible'); initMain();},400);} loginBtn.onclick=validateAndLogin; ["loginName","loginEmail","loginPassword"].forEach(id=>{document.getElementById(id).addEventListener('keypress',(e)=>{if(e.key==='Enter')validateAndLogin();});}); initLoginBubbles();
+</script>
+</body>
+</html>
+```
